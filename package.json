@@ -1,0 +1,12 @@
+{
+  "name": "FastDS",
+  "main": "index.html",
+  "window": {
+    "title": "FastDS Desktop",
+    "width": 1280,
+    "height": 720,
+    "toolbar": false,
+    "frame": true,
+    "icon": "icon.png"
+  }
+}

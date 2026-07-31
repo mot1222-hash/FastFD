@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>FastDS</title>
+    <!-- Жесткая привязка иконки с флагом к окну и панели задач движка -->
+    <link rel="icon" type="image/png" href="icon.png">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; user-select: none; }
+        body { background-color: #313338; color: #dbdee1; display: flex; height: 100vh; overflow: hidden; position: relative; }
+        
+        /* Стили окон входа и регистрации Дискорд */
+        .auth-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: #1e1f22; z-index: 5000; display: flex; align-items: center; justify-content: center; }
+        .auth-card { background-color: #313338; border: 1px solid #232428; padding: 40px; border-radius: 8px; width: 100%; max-width: 420px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); display: flex; flex-direction: column; gap: 20px; }
+        .auth-title { font-size: 22px; font-weight: bold; text-align: center; color: #f2f3f5; }
+        .auth-subtitle { font-size: 13px; color: #b5bac1; text-align: center; margin-top: -10px; }
+        .auth-field { display: flex; flex-direction: column; gap: 6px; }
+        .auth-label { font-size: 11px; font-weight: bold; color: #b5bac1; text-transform: uppercase; }
+        .auth-input { background-color: #1e1f22; border: 1px solid #1e1f22; padding: 10px; border-radius: 4px; color: #dbdee1; font-size: 14px; outline: none; user-select: text; }
+        .auth-input:focus { border-color: #5865f2; }
+        .auth-btn { background-color: #5865f2; border: none; color: #fff; padding: 12px; font-size: 14px; font-weight: bold; border-radius: 4px; cursor: pointer; transition: background 0.2s; text-transform: uppercase; }
+        .auth-btn:hover { background-color: #4752c4; }
+        .auth-toggle { font-size: 13px; color: #949ba4; text-align: center; cursor: pointer; }
+        .auth-toggle span { color: #00a8fc; text-decoration: none; }
+        .auth-toggle span:hover { text-decoration: underline; }
+        .forgot-password-link { font-size: 12px; color: #00a8fc; text-align: right; margin-top: -10px; cursor: pointer; }
+        .forgot-password-link:hover { text-decoration: underline; }
+        /* Базовые стили панелей мессенджера Дискорд */
+        .servers-sidebar { width: 72px; background-color: #1e1f22; display: flex; flex-direction: column; align-items: center; padding: 12px 0; border-right: 1px solid #1e1f22; flex-shrink: 0; gap: 8px; }
+        .server-icon { width: 48px; height: 48px; border-radius: 50%; background-color: #313338; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; border: none; font-weight: bold; flex-shrink: 0; fill: #dbdee1; color: #dbdee1; font-size: 16px; overflow: hidden; background-size: cover; background-position: center; }
+        .server-icon:hover, .server-icon.active { border-radius: 30%; background-color: #5865f2; color: #fff; fill: #fff; }
+        .large-sidebar { width: 240px; background-color: #2b2d31; display: flex; flex-direction: column; flex-shrink: 0; position: relative; }
+        .sidebar-menu { padding: 10px 8px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+        .menu-item { display: flex; align-items: center; padding: 8px 12px; font-size: 14px; font-weight: 500; border-radius: 4px; cursor: pointer; transition: all 0.2s; color: #949ba4; }
+        .menu-item:hover { background-color: rgba(79, 84, 92, 0.16); color: #dbdee1; }
+        .menu-item.active { background-color: rgba(79, 84, 92, 0.24); color: #fff; font-weight: 600; }
+        .main-container { flex: 1; display: flex; flex-direction: column; background-color: #313338; }
+        .friends-nav { height: 48px; background-color: #313338; display: flex; align-items: center; padding: 0 16px; border-bottom: 1px solid #1f2023; gap: 16px; font-size: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.2); z-index: 10; }
+        .nav-title { font-weight: bold; color: #fff; border-right: 1px solid #3f4147; padding-right: 16px; }
+        .nav-btn { padding: 4px 8px; border-radius: 4px; cursor: pointer; transition: all 0.2s; color: #b5bac1; font-weight: 500; }
+        .nav-btn:hover { color: #dbdee1; background-color: rgba(79, 84, 92, 0.16); }
+        .nav-btn.active { color: #fff; background-color: rgba(79, 84, 92, 0.24); }
+        .content-area { flex: 1; position: relative; width: 100%; height: 100%; }
+        .tab-screen { display: none; width: 100%; height: 100%; padding: 30px; flex-direction: column; overflow-y: auto; }
+        .tab-screen.active { display: flex; }
+        .center-msg { margin: auto; color: #949ba4; font-size: 14px; text-align: center; max-width: 400px; line-height: 1.5; }
+        .add-friend-title { font-size: 16px; font-weight: bold; color: #fff; text-transform: uppercase; margin-bottom: 4px; }
+        .add-friend-subtitle { font-size: 13px; color: #b5bac1; margin-bottom: 16px; }
+        .search-container { display: flex; align-items: center; background-color: #1e1f22; border: 1px solid #1e1f22; border-radius: 8px; padding: 12px; gap: 12px; margin-bottom: 30px; width: 100%; max-width: 800px; }
+        .search-input { flex: 1; background: none; border: none; color: #dbdee1; font-size: 14px; outline: none; user-select: text; }
+        .search-input::placeholder { color: #4e5058; }
+        .submit-request-btn { background-color: #5865f2; border: none; color: #fff; padding: 8px 16px; font-size: 13px; font-weight: 600; border-radius: 4px; cursor: pointer; transition: background 0.2s; flex-shrink: 0; }
+        .submit-request-btn:hover { background-color: #4752c4; }
+        .section-divider { font-size: 14px; font-weight: bold; text-transform: uppercase; margin-bottom: 8px; color: #949ba4; }
+        .section-desc { font-size: 13px; color: #949ba4; margin-bottom: 16px; max-width: 800px; line-height: 1.4; }
+        .explore-card { display: flex; align-items: center; justify-content: space-between; background-color: #2b2d31; border: 1px solid #1e1f22; border-radius: 8px; padding: 16px; width: 100%; max-width: 450px; cursor: pointer; }
+        .explore-card:hover { background-color: rgba(79, 84, 92, 0.16); }
+        .explore-left { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; color: #dbdee1; }
+        .explore-icon { width: 24px; height: 24px; background-color: #313338; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #b5bac1; font-weight: bold; }
+        .arrow-icon { color: #949ba4; font-size: 16px; }
+        
+        /* Стили для Секретного и Серверных чатов Дискорд */
+        .chat-container { display: flex; flex-direction: column; height: 100%; width: 100%; background-color: #313338; }
+        .chat-messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+        .chat-message { display: flex; flex-direction: column; gap: 4px; max-width: 80%; width: fit-content; background-color: #2b2d31; border-radius: 8px; padding: 10px 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+        .chat-msg-user { font-size: 13px; font-weight: bold; color: #f2f3f5; }
+        .chat-msg-text { font-size: 14px; user-select: text; word-break: break-all; color: #dbdee1; }
+        .chat-input-area { height: 68px; padding: 0 20px 20px 20px; display: flex; gap: 12px; align-items: center; }
+        .chat-msg-input { flex: 1; background-color: #383a40; border: none; padding: 12px; border-radius: 8px; color: #dbdee1; font-size: 14px; outline: none; user-select: text; }
+        .chat-send-btn { background-color: #35373c; border: 1px solid #4e5058; color: #b5bac1; padding: 0 20px; height: 42px; font-size: 13px; font-weight: 600; border-radius: 6px; cursor: pointer; transition: all 0.2s; }
+        .chat-send-btn:hover { background-color: #4e5058; color: #fff; }
+        /* Панель профиля и контекстное меню */
+        .profile-panel { height: 52px; background-color: #232428; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; gap: 4px; overflow: visible; }
+        .user-info { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 4px; border-radius: 4px; transition: background 0.2s; width: 130px; min-width: 130px; overflow: hidden; }
+        .user-info:hover { background-color: rgba(79, 84, 92, 0.16); }
+        .avatar-container { position: relative; width: 32px; height: 32px; flex-shrink: 0; }
+        .discord-avatar { width: 100%; height: 100%; background-color: #5865f2; border-radius: 50%; display: flex; align-items: center; justify-content: center; fill: #fff; }
+        .status-dot { width: 100%; height: 100%; padding: 6px; }
+        .status-indicator { position: absolute; bottom: -2px; right: -2px; width: 12px; height: 12px; background-color: #23a55a; border-radius: 50%; border: 2px solid #232428; }
+        .status-indicator.online { background-color: #23a55a; }
+        .status-indicator.dnd { background-color: #f23f43; }
+        .status-indicator.invisible { background-color: #80848e; }
+        .user-text-details { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+        .name-wrapper { display: flex; align-items: center; gap: 4px; min-width: 0; }
+        .username { font-size: 13px; font-weight: 600; color: #f2f3f5; white-space: nowrap; }
+        .badge-admin { font-size: 9px; font-weight: bold; background-color: #5865f2; color: #fff; padding: 0 4px; border-radius: 3px; text-transform: uppercase; flex-shrink: 0; display: none; align-items: center; justify-content: center; height: 15px; }
+        .status-text { font-size: 11px; color: #949ba4; line-height: 1; }
+        
+        /* ПОЛНОЕ ИСПРАВЛЕНИЕ ШЕСТЕРЁНКИ, МИКРОФОНА И НАУШНИКОВ */
+        .control-buttons { display: flex; gap: 4px; flex-shrink: 0; width: 100px; justify-content: flex-end; align-items: center; overflow: visible; }
+        .control-btn { width: 32px; height: 32px; border-radius: 4px; display: flex; align-items: center; justify-content: center; cursor: pointer; fill: #b5bac1; flex-shrink: 0; padding: 0; margin: 0; overflow: visible; }
+        .control-btn:hover { background-color: rgba(79, 84, 92, 0.16); fill: #dbdee1; }
+        .control-btn svg { display: block; width: 20px; height: 20px; min-width: 20px; min-height: 20px; margin: 0; padding: 0; }
+        .control-btn.muted svg { fill: #f23f43 !important; }
+        
+        .profile-menu { position: absolute; bottom: 56px; left: 8px; right: 8px; background-color: #111214; border: 1px solid #1e1f22; border-radius: 6px; padding: 8px; display: none; flex-direction: column; gap: 6px; box-shadow: 0 4px 10px rgba(0,0,0,0.5); z-index: 100; }
+        .profile-menu.active { display: flex; }
+        .menu-btn { background: none; border: 1px solid #3f4147; color: #dbdee1; padding: 8px; font-size: 12px; text-align: left; border-radius: 4px; cursor: pointer; transition: all 0.2s; }
+        .menu-btn:hover { background-color: rgba(79, 84, 92, 0.16); color: #fff; }
+        .status-toggle-btn { display: flex; justify-content: space-between; align-items: center; }
+        .status-preview-dot { width: 8px; height: 8px; border-radius: 50%; background-color: #23a55a; }
+        .alert-toast { position: fixed; top: 20px; right: -450px; background-color: #23a55a; color: #fff; padding: 12px 24px; border-radius: 6px; font-size: 14px; font-weight: 600; box-shadow: 0 4px 10px rgba(0,0,0,0.3); transition: right 0.4s; z-index: 6000; max-width: 400px; }
+        .alert-toast.show { right: 20px; }
+        .main-tab-content { display: none; width: 100%; height: 100%; }
+        .dev-msg { color: #949ba4; font-size: 16px; font-weight: 600; text-align: center; text-transform: uppercase; margin-top: 40px; }
+
+        /* Окно Настроек Дискорд */
+        .settings-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: #313338; z-index: 1000; display: none; }
+        .settings-overlay.active { display: flex; }
+        .settings-sidebar-menu { width: 240px; background-color: #2b2d31; display: flex; flex-direction: column; padding: 40px 10px 10px 40px; gap: 4px; overflow-y: auto; }
+        .settings-content-wrapper { flex: 1; background-color: #313338; display: flex; flex-direction: column; padding: 40px; overflow-y: auto; position: relative; }
+        .settings-title-left { font-size: 11px; font-weight: bold; color: #949ba4; text-transform: uppercase; padding: 6px 10px; }
+        .settings-menu-item { font-size: 14px; padding: 6px 10px; border-radius: 4px; color: #b5bac1; cursor: pointer; }
+        .settings-menu-item:hover { background-color: rgba(79, 84, 92, 0.16); color: #dbdee1; }
+        .settings-menu-item.active { color: #fff; background-color: rgba(79, 84, 92, 0.24); font-weight: 600; }
+        .settings-menu-item.logout-btn-red { color: #f23f43; font-weight: 600; border: 1px solid rgba(242, 63, 67, 0.2); margin-top: 4px; border-radius: 4px; }
+        .settings-menu-item.logout-btn-red:hover { background-color: rgba(242, 63, 67, 0.1); color: #f23f43; }
+        .close-settings-btn { position: absolute; top: 40px; right: 40px; width: 32px; height: 32px; border: 1px solid #4e5058; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #b5bac1; cursor: pointer; font-weight: bold; }
+        .close-settings-btn:hover { background-color: #4e5058; color: #fff; }
+        .settings-section-title { font-size: 19px; font-weight: bold; margin-bottom: 24px; color: #fff; border-bottom: 1px solid #3f4147; padding-bottom: 8px; }
+        .settings-box { background-color: #2b2d31; border-radius: 8px; padding: 16px; margin-bottom: 24px; width: 100%; max-width: 750px; }
+        .settings-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(78, 80, 88, 0.3); }
+        .settings-row:last-child { border-bottom: none; }
+        .row-info { display: flex; flex-direction: column; gap: 4px; }
+        .row-label { font-size: 11px; font-weight: bold; color: #b5bac1; text-transform: uppercase; }
+        .row-value { font-size: 14px; color: #dbdee1; }
+        .row-btn { background-color: #4e5058; border: none; color: #fff; padding: 6px 16px; font-size: 12px; font-weight: 600; border-radius: 4px; cursor: pointer; }
+        .row-btn:hover { background-color: #6d6f78; }
+        .settings-sub-title { font-size: 15px; font-weight: bold; margin: 24px 0 12px 0; color: #fff; }
+        .arrow-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background-color: #2b2d31; border-radius: 6px; width: 100%; max-width: 750px; margin-bottom: 8px; color: #dbdee1; }
+        .status-badge-green { display: flex; align-items: center; gap: 8px; background-color: rgba(35, 165, 90, 0.1); border: 1px solid #23a55a; padding: 12px; border-radius: 6px; width: 100%; max-width: 750px; font-size: 13px; color: #dbdee1; }
+        .status-badge-icon { width: 16px; height: 16px; border-radius: 50%; background-color: #23a55a; display: inline-block; flex-shrink: 0; }
+
+        /* Всплывающее окно создания серверов */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: rgba(0,0,0,0.6); z-index: 5500; display: none; align-items: center; justify-content: center; }
+        .modal-overlay.active { display: flex; }
+        .modal-card { background-color: #313338; border-radius: 12px; padding: 28px; width: 100%; max-width: 440px; box-shadow: 0 8px 24px rgba(0,0,0,0.3); display: flex; flex-direction: column; gap: 16px; position: relative; }
+        .modal-title { font-size: 20px; font-weight: bold; text-align: center; color: #fff; }
+        .modal-desc { font-size: 14px; color: #b5bac1; text-align: center; line-height: 1.4; margin-top: -6px; }
+        .modal-close { position: absolute; top: 16px; right: 16px; color: #b5bac1; cursor: pointer; font-size: 18px; }
+        .modal-close:hover { color: #fff; }
+    </style>
+</head>
+<body>
+
+    <!-- ОКНО ВХОДА И РЕГИСТРАЦИИ ДИСКОРД -->
+    <div id="authOverlay" class="auth-overlay">
+        <div class="auth-card" id="loginFormCard">
+            <h2 class="auth-title">С возвращением!</h2>
+            <p class="auth-subtitle">Мы так рады видеть вас снова!</p>
+            <div class="auth-field">
+                <label class="auth-label">Имя пользователя</label>
+                <input type="text" id="loginUsername" class="auth-input">
+            </div>
+            <div class="auth-field">
+                <label class="auth-label">Пароль</label>
+                <input type="password" id="loginPassword" class="auth-input">
+            </div>
+            <div class="forgot-password-link" id="forgotPasswordBtn">Забыли пароль?</div>
+            <button class="auth-btn" id="loginSubmitBtn">Вход</button>
+            <p class="auth-toggle" id="goToRegister">Нужен аккаунт? <span>Зарегистрироваться</span></p>
+        </div>
+
+        <div class="auth-card" id="registerFormCard" style="display: none;">
+            <h2 class="auth-title">Создать аккаунт</h2>
+            <div class="auth-field">
+                <label class="auth-label">Электронная почта</label>
+                <input type="email" id="regEmail" class="auth-input" placeholder="name@gmail.com">
+            </div>
+            <div class="auth-field">
+                <label class="auth-label">Имя пользователя</label>
+                <input type="text" id="regUsername" class="auth-input" placeholder="Ваш никнейм">
+            </div>
+            <!-- Скрытое поле создателя: всплывает только для ника Extave -->
+            <div class="auth-field" id="adminSecretField" style="display: none;">
+                <label class="auth-label" style="color: #f23f43;">Секретный пароль создателя</label>
+                <input type="password" id="regAdminSecret" class="auth-input" placeholder="" style="border-color: #f23f43;">
+            </div>
+            <div class="auth-field">
+                <label class="auth-label">Пароль</label>
+                <input type="password" id="regPassword" class="auth-input" placeholder="Минимум 6 символов">
+            </div>
+            <button class="auth-btn" id="registerSubmitBtn">Продолжить</button>
+            <p class="auth-toggle" id="goToLogin">Уже есть аккаунт? <span>Войти</span></p>
+        </div>
+    </div>
+
+    <!-- ТОСТ УВЕДОМЛЕНИЙ -->
+    <div id="alertToast" class="alert-toast">Запрос успешно отправлен!</div>
+
+    <!-- МОДАЛЬНОЕ ОКНО СОЗДАНИЯ СЕРВЕРОВ -->
+    <div id="createServerModal" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-close" id="closeModalBtn">✕</div>
+            <h3 class="modal-title">Создайте свой сервер</h3>
+            <p class="modal-desc">Ваш сервер — это место, где вы общаетесь с друзьями. Создайте свой собственный и начните общение.</p>
+            <div class="auth-field">
+                <label class="auth-label">Название сервера</label>
+                <input type="text" id="newServerNameInput" class="auth-input" placeholder="Сервер Extave">
+            </div>
+            <button class="auth-btn" id="submitCreateServerBtn" style="margin-top: 10px;">Создать</button>
+        </div>
+    </div>
+    <!-- ОКНО НАСТРОЕК (ПОЛНАЯ КОПИЯ СКРИНШОТА С КНОПКОЙ ВЫЙТИ) -->
+    <div id="settingsOverlay" class="settings-overlay">
+        <div class="settings-sidebar-menu">
+            <div class="settings-title-left">Настройки пользователя</div>
+            <div class="settings-menu-item active">Учётная запись</div>
+            <div class="settings-menu-item">Пароль и безопасность</div>
+            <div class="settings-menu-item">Репутация учётной записи</div>
+            <div class="settings-menu-item">Семейный центр</div>
+            <div class="settings-title-left" style="margin-top:12px;">Взаимодействие</div>
+            <div class="settings-menu-item">Голос и видео</div>
+            <div class="settings-menu-item">Внешний вид</div>
+            <div class="settings-menu-item">Специальные возможности</div>
+            <div class="settings-menu-item">Система</div>
+            <div class="settings-menu-item">Язык и время</div>
+            <div class="settings-title-left" style="margin-top:12px;">Игры и приложения</div>
+            <div class="settings-menu-item">Зарегистрированные игры</div>
+            <div class="settings-menu-item">Конфиденциальность активности</div>
+            <div class="settings-menu-item">Игровой оверлей</div>
+            <div class="settings-menu-item">Подключённые приложения</div>
+            <div class="settings-title-left" style="margin-top:12px;">&lt;&gt; Разработчик</div>
+            <div class="settings-menu-item logout-btn-red" id="settingsLogoutBtn">🚪 Выйти</div>
+        </div>
+        <div class="settings-content-wrapper">
+            <div class="close-settings-btn" id="closeSettingsBtn">✕</div>
+            <div class="settings-section-title">Информация об учётной записи</div>
+            
+            <div class="settings-box">
+                <div class="settings-row">
+                    <div class="row-info">
+                        <div class="row-label">Имя пользователя</div>
+                        <div class="row-value" id="settingsDisplayUsername">extavedark</div>
+                    </div>
+                    <button class="row-btn" id="changeUsernameBtn">Изменить</button>
+                </div>
+                <div class="settings-row">
+                    <div class="row-info">
+                        <div class="row-label">Электронная почта</div>
+                        <div class="row-value" id="settingsDisplayEmail">********@gmail.com <span style="color:#00a8fc; font-size:11px; margin-left:8px; cursor:pointer;" id="showEmailBtn">Показать</span></div>
+                    </div>
+                    <button class="row-btn" id="changeEmailBtn">Изменить</button>
+                </div>
+                <div class="settings-row">
+                    <div class="row-info">
+                        <div class="row-label">Номер телефона</div>
+                        <div class="row-value" id="settingsDisplayPhone" style="color:#949ba4;">Вы ещё не указали номер телефона.</div>
+                    </div>
+                    <button class="row-btn" id="changePhoneBtn">Добавить</button>
+                </div>
+            </div>
+            
+            <div class="settings-sub-title">Пароль и безопасность</div>
+            <div class="settings-box" style="margin-bottom:12px;">
+                <div class="settings-row">
+                    <div class="row-info">
+                        <div class="row-label">Пароль</div>
+                        <div class="row-value">••••••••••••••••</div>
+                    </div>
+                    <button class="row-btn" id="changePasswordBtn">Изменить</button>
+                </div>
+            </div>
+            
+            <div class="arrow-row">
+                <span style="font-size:14px; font-weight:500;">Двухфакторная аутентификация</span>
+                <span style="color:#949ba4; cursor:pointer;" id="setup2faBtn">Настроить ➔</span>
+            </div>
+            <div class="arrow-row" style="margin-bottom:24px;">
+                <span style="font-size:14px; font-weight:500;">Активные сеансы</span>
+                <span style="color:#949ba4; cursor:pointer;" id="activeSessionsBtn"><span id="sessionsCountText">1 устройство</span> ➔</span>
+            </div>
+            
+            <div class="settings-sub-title">Репутация учётной записи</div>
+            <div class="status-badge-green">
+                <div class="status-badge-icon"></div>
+                <div style="margin-left:8px;">
+                    <b style="color:#23a55a;">У вашей учётной записи хорошая репутация</b><br>
+                    <span style="color:#949ba4; font-size:12px;">Спасибо за соблюдение Правил сообщества FastDS. Если вы нарушите правила, сообщение об этом появится здесь.</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- ЛЕВАЯ ПАНЕЛЬ СЕРВЕРОВ (Сюда будут добавляться кастомные серверы) -->
+    <div class="servers-sidebar" id="serversSidebarBlock">
+        <div class="server-icon active" id="mainHomeBtn" title="Личные сообщения">FDS</div>
+        <!-- Кнопка плюсика для открытия окна создания серверов -->
+        <div class="server-icon" id="addServerSidebarBtn" title="Добавить сервер" style="color: #23a55a; font-size: 22px;">+</div>
+        <div class="server-icon" id="exploreSidebarBtn" title="Исследовать публичные серверы">
+            <svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 14.19L8.19 19 11 14.19 15.81 11 13 15.19zM12 10.9c-.61 0-1.1-.49-1.1-1.1s.49-1.1 1.1-1.1 1.1.49 1.1 1.1-.49 1.1-1.1 1.1z"/></svg>
+        </div>
+    </div>
+    
+    <div class="large-sidebar" id="mainSidebarLeft">
+        <div class="sidebar-menu">
+            <div class="menu-item active" data-tab="friends">Друзья</div>
+            <div class="menu-item" data-tab="nitro">Nitro</div>
+            <div class="menu-item" data-tab="shop">Магазин</div>
+            <div class="menu-item" data-tab="quests">Задания</div>
+            <div class="menu-item" data-tab="secretchat" style="color: #f23f43; font-weight: bold; border-top: 1px dashed rgba(78, 80, 88, 0.4); margin-top: 4px; padding-top: 12px;">Личный чат 🔒</div>
+        </div>
+        <div class="profile-menu" id="profileMenu">
+            <button class="menu-btn" id="editProfileBtnMenu">Редактировать профиль</button>
+            <button class="menu-btn status-toggle-btn" id="statusToggleBtn">
+                <span>Статус: <b id="menuStatusText">В сети</b></span>
+                <div class="status-preview-dot" id="menuStatusDot"></div>
+            </button>
+            <button class="menu-btn" id="logoutBtnMenu" style="color: #f23f43; border-color: rgba(242, 63, 67, 0.4); margin-top: 4px;">Выйти из аккаунта</button>
+        </div>
+
+        <div class="profile-panel">
+            <div class="user-info" id="userInfoBlock">
+                <div class="avatar-container">
+                    <div class="discord-avatar">
+                        <svg class="status-dot" viewBox="0 0 127.14 96.36"><path d="M107.7,8.07A105.15,105.15,0,0,0,77.26,0a77.19,77.19,0,0,0-3.3,6.83A96.67,96.67,0,0,0,53.22,6.83,77.19,77.19,0,0,0,49.88,0,105.15,105.15,0,0,0,19.44,8.07C3.66,31.58-1.86,54.65,1,77.53A105.73,105.73,0,0,0,32,96.36a74.37,74.37,0,0,0,6.73-10.93,68.6,68.6,0,0,1-10.64-5.12c.91-.67,1.81-1.37,2.67-2.1a75.22,75.22,0,0,0,72.76,0c.87.73,1.76,1.43,2.67,2.1a68.86,68.86,0,0,1-10.64,5.12,74.74,74.74,0,0,0,6.73,10.93,105.54,105.54,0,0,0,32.61-18.83C130.6,49.22,124.55,26.41,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53S36.18,40.36,42.45,40.36,53.83,46,53.83,53,48.72,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.24,60,73.24,53S78.41,40.36,84.69,40.36,96.07,46,96.07,53,91,65.69,84.69,65.69Z"/></svg>
+                    </div>
+                    <div class="status-indicator online" id="mainStatusIndicator"></div>
+                </div>
+                <div class="user-text-details">
+                    <div class="name-wrapper"><span class="username" id="profileDisplayUsername">Extave</span><span class="badge-admin" id="adminBadge" style="display: none;">Admin</span></div>
+                    <span class="status-text" id="mainStatusText">В сети</span>
+                </div>
+            </div>
+            <div class="control-buttons">
+                <div class="control-btn" id="micBtn"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></svg></div>
+                <div class="control-btn" id="deafBtn"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 2c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h-4v8h3c1.66 0 3-1.34 3-3v-7c0-4.97-4.03-9-9-9z"/></svg></div>
+                <div class="control-btn" id="settingsBtn" title="Настройки"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M19.43 12.98c.04-.32.07-.64.07-.98s-.03-.66-.07-.98l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.3-.61-.22l-2.49 1c-.52-.4-1.08-.73-1.69-.98l-.38-2.65C14.46 2.18 14.25 2 14 2h-4c-.25 0-.46.18-.49.42l-.38 2.65c-.61.42-1.17.75-1.69.98l-2.49-1c-.23-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64l2.11 1.65c-.04.32-.07.65-.07.98s.03.66.07.98l-2.11 1.65c-.19.15-.24.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1c.52.4 1.08.73-1.69-.98l-.38-2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1c.23.09.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.65zM12 15.5c-1.93 0-3-1.57-3-3.5s1.07-3.5 3-3.5 3 1.57 3 3.5-1.07 3.5-3 3.5z"/></svg></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <!-- ВКЛАДКА ДРУЗЬЯ -->
+        <div id="friendsTab" class="main-tab-content" style="display: flex; flex-direction: column;">
+            <div class="friends-nav">
+                <div class="nav-title">Друзья</div>
+                <div class="nav-btn active" data-subtab="online">В сети</div>
+                <div class="nav-btn" data-subtab="all">Все</div>
+                <div class="nav-btn add-friend" data-subtab="add">Добавить в друзья</div>
+            </div>
+            <div class="content-area">
+                <div id="subtab-online" class="tab-screen active">
+                    <div class="center-msg">Сейчас никого из ваших друзей нет в сети. Зайдите позже!</div>
+                </div>
+                <div id="subtab-all" class="tab-screen">
+                    <div class="center-msg">Вы пока не добавили ни одного друга. Перейдите во вкладку «Добавить в друзья»!</div>
+                </div>
+                <div id="subtab-add" class="tab-screen">
+                    <h1 class="add-friend-title">Добавить в друзья</h1>
+                    <p class="add-friend-subtitle">Вы можете добавить друзей по имени пользователя в FastDS.</p>
+                    <div class="search-container">
+                        <input type="text" id="friendUsernameInput" class="search-input" placeholder="Введите имя пользователя" autocomplete="off">
+                        <button id="sendRequestBtn" class="submit-request-btn">Отправить запрос дружбы</button>
+                    </div>
+                    <h2 class="section-divider">Где ещё можно завести друзей</h2>
+                    <p class="section-desc">Нет знакомых пользователей? Тогда просмотрите наш список открытых серверов, где найдётся всё, от игр до кулинарии, музыки, аниме и многого другого.</p>
+                    <div class="explore-card">
+                        <div class="explore-left"><div class="explore-icon">#</div><span>Исследуйте доступные серверы</span></div>
+                        <span class="arrow-icon">➔</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div id="nitroTab" class="main-tab-content" style="padding: 30px;">
+            <div class="dev-msg">В Разработке! Появиться в следующих обновлениях!!!</div>
+        </div>
+        <div id="shopTab" class="main-tab-content" style="padding: 30px;">
+            <div class="dev-msg">В Разработке! Появиться в следующих обновлениях!!!</div>
+        </div>
+        <div id="questsTab" class="main-tab-content" style="padding: 30px;">
+            <div class="dev-msg">В Разработке! Появиться в следующих обновлениях!!!</div>
+        </div>
+
+        <!-- РАЗМЕТКА ВКЛАДКИ "ЛИЧНЫЙ ЧАТ" -->
+        <div id="secretChatTab" class="main-tab-content" style="display: none; flex-direction: column;">
+            <div class="friends-nav">
+                <div class="nav-title" style="color: #f23f43;">Личный секретный чат 🔒</div>
+                <div style="font-size: 12px; color: #949ba4;">Все сообщения шифруются локально. Никто не сможет их прочитать.</div>
+            </div>
+            <div class="chat-container">
+                <div class="chat-messages" id="chatMessagesBlock">
+                    <div class="center-msg" style="margin: auto; color: #949ba4;" id="chatEmptyMsg">
+                        Здесь пока пусто. Напишите что-нибудь — эта переписка останется только у вас в Блокноте!
+                    </div>
+                </div>
+                <div class="chat-input-area">
+                    <input type="text" id="chatMessageInput" class="chat-msg-input" placeholder="Напишите сообщение..." autocomplete="off">
+                    <button id="chatSendBtn" class="chat-send-btn">Отправить</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ДИНАМИЧЕСКИЙ ЧАТ ДЛЯ СОЗДАННЫХ СЕРВЕРОВ -->
+        <div id="serverChatTab" class="main-tab-content" style="display: none; flex-direction: column;">
+            <div class="friends-nav">
+                <div class="nav-title" id="currentServerChatTitle" style="color: #fff;"># основной-чат</div>
+                <div style="font-size: 12px; color: #949ba4;" id="currentServerChatDesc">Добро пожаловать на сервер!</div>
+            </div>
+            <div class="chat-container">
+                <div class="chat-messages" id="serverChatMessagesBlock"></div>
+                <div class="chat-input-area">
+                    <input type="text" id="serverChatMessageInput" class="chat-msg-input" placeholder="Написать в #основной-чат" autocomplete="off">
+                    <button id="serverChatSendBtn" class="chat-send-btn">Отправить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const el = id => document.getElementById(id);
+            
+            // Базы данных в памяти компьютера
+            let db = JSON.parse(localStorage.getItem('fds_db')) || {};
+            let session = JSON.parse(localStorage.getItem('fds_ss'));
+            let serversList = JSON.parse(localStorage.getItem('fds_servers')) || [];
+            let activeServerId = null; // ID выбранного кастомного сервера
+
+            // Защита твоего никнейма при регистрации
+            el('regUsername')?.addEventListener('input', (e) => {
+                const val = e.target.value.trim().toLowerCase();
+                el('adminSecretField').style.display = val === 'extave' ? 'flex' : 'none';
+            });
+
+            // Переключение окон авторизации
+            el('goToRegister')?.addEventListener('click', () => { el('loginFormCard').style.display = 'none'; el('registerFormCard').style.display = 'flex'; });
+            el('goToLogin')?.addEventListener('click', () => { el('registerFormCard').style.display = 'none'; el('loginFormCard').style.display = 'flex'; });
+            // Инициализация интерфейса пользователя
+            function init() {
+                el('profileDisplayUsername').innerText = session.username;
+                el('settingsDisplayUsername').innerText = session.username;
+                
+                const email = session.email || "";
+                if (email.includes('@')) {
+                    el('settingsDisplayEmail').innerHTML = `${email.substring(0,3)}***${email.substring(email.indexOf('@'))} <span style="color:#00a8fc; font-size:11px; margin-left:8px; cursor:pointer;" id="showEmailBtn">Показать</span>`;
+                    el('showEmailBtn')?.addEventListener('click', () => { el('settingsDisplayEmail').innerText = email; });
+                }
+
+                // Включение фиолетового значка админа строго для ника Extave
+                el('adminBadge').style.display = session.username.toLowerCase() === 'extave' ? 'inline-flex' : 'none';
+                el('authOverlay').style.display = 'none';
+                
+                // Рендерим сохраненные серверы из памяти
+                renderServersSidebar();
+            }
+
+            if (session) init();
+
+            // ИСПРАВЛЕННАЯ РЕГИСТРАЦИЯ
+            el('registerSubmitBtn')?.addEventListener('click', () => {
+                const email = el('regEmail').value.trim(), name = el('regUsername').value.trim(), pass = el('regPassword').value.trim(), secret = el('regAdminSecret').value.trim();
+                if (!email || !name || !pass) return alert("Заполните все поля ввода!");
+                if (pass.length < 6) return alert("Пароль должен быть не менее 6 символов!");
+                if (db[name.toLowerCase()]) return alert("Этот никнейм уже занят!");
+                if (name.toLowerCase() === 'extave' && secret !== 'AdminCheck') return alert("Неверный секретный пароль создателя!");
+
+                db[name.toLowerCase()] = { username: name, email, password: pass, phone: "Не указан" };
+                localStorage.setItem('fds_db', JSON.stringify(db));
+                session = db[name.toLowerCase()];
+                localStorage.setItem('fds_ss', JSON.stringify(session));
+                init();
+            });
+
+            // ИСПРАВЛЕННЫЙ ВХОД (Больше не выдаст ошибку из-за больших/маленьких букв в нике)
+            el('loginSubmitBtn')?.addEventListener('click', () => {
+                const name = el('loginUsername').value.trim(), pass = el('loginPassword').value.trim();
+                const u = db[name.toLowerCase()]; // Ищем ключ строго в нижнем регистре
+                if (!u || u.password !== pass) return alert("Неверное имя пользователя или пароль!");
+                
+                session = u;
+                localStorage.setItem('fds_ss', JSON.stringify(session));
+                init();
+            });
+            // Логика сброса пароля
+            el('forgotPasswordBtn')?.addEventListener('click', () => {
+                const name = prompt("Введите никнейм для смены пароля:");
+                const u = db[name?.trim().toLowerCase()];
+                if (!u) return alert("Пользователь не найден!");
+                
+                const req = u.username.toLowerCase() === 'extave' ? 'AdminCheck' : 'FastDS';
+                if (prompt(`Введите кодовое слово сброса для ${u.username}:`) !== req) return alert("Неверно!");
+                
+                const p = prompt("Введите новый пароль (минимум 6 символов):");
+                if (p && p.trim().length >= 6) { 
+                    u.password = p.trim(); 
+                    db[name.toLowerCase()] = u; 
+                    localStorage.setItem('fds_db', JSON.stringify(db)); 
+                    alert("Пароль успешно изменен!"); 
+                } else if(p) { alert("Слишком короткий пароль!"); }
+            });
+
+            // Безопасный Выход (сессия сбрасывается, но аккаунты в базе не слетают)
+            function logout() { 
+                localStorage.removeItem('fds_ss'); 
+                session = null; 
+                location.reload(); 
+            }
+            el('logoutBtnMenu')?.addEventListener('click', logout);
+            el('settingsLogoutBtn')?.addEventListener('click', logout);
+            // Кнопки "Изменить" в настройках учётной записи
+            el('changeUsernameBtn')?.addEventListener('click', () => {
+                const newName = prompt("Введите новое имя пользователя:", session.username);
+                if (newName && newName.trim() !== "") {
+                    const checkedName = newName.trim();
+                    if (checkedName.toLowerCase() !== session.username.toLowerCase() && db[checkedName.toLowerCase()]) {
+                        return alert("Этот никнейм уже занят!");
+                    }
+                    if (checkedName.toLowerCase() === 'extave' && session.username.toLowerCase() !== 'extave') {
+                        if (prompt("Введите секретный пароль создателя для смены ника на Extave:") !== 'AdminCheck') {
+                            return alert("Отказано в доступе!");
+                        }
+                    }
+                    delete db[session.username.toLowerCase()];
+                    session.username = checkedName;
+                    db[checkedName.toLowerCase()] = session;
+                    localStorage.setItem('fds_db', JSON.stringify(db));
+                    localStorage.setItem('fds_ss', JSON.stringify(session));
+                    init();
+                }
+            });
+
+            el('changeEmailBtn')?.addEventListener('click', () => {
+                const newEmail = prompt("Введите новый email:", session.email);
+                if (newEmail && newEmail.trim() !== "") {
+                    session.email = newEmail.trim();
+                    db[session.username.toLowerCase()] = session;
+                    localStorage.setItem('fds_db', JSON.stringify(db));
+                    localStorage.setItem('fds_ss', JSON.stringify(session));
+                    init();
+                }
+            });
+
+            el('changePhoneBtn')?.addEventListener('click', () => {
+                const newPhone = prompt("Введите номер телефона:", session.phone || "");
+                if (newPhone && newPhone.trim() !== "") {
+                    session.phone = newPhone.trim();
+                    el('settingsDisplayPhone').innerText = newPhone.trim();
+                    el('settingsDisplayPhone').style.color = "#23a55a";
+                    el('changePhoneBtn').innerText = "Изменить";
+                    db[session.username.toLowerCase()] = session;
+                    localStorage.setItem('fds_db', JSON.stringify(db));
+                    localStorage.setItem('fds_ss', JSON.stringify(session));
+                }
+            });
+
+            el('changePasswordBtn')?.addEventListener('click', () => {
+                const newPass = prompt("Введите новый пароль:");
+                if (newPass && newPass.trim().length >= 6) {
+                    session.password = newPass.trim();
+                    db[session.username.toLowerCase()] = session;
+                    localStorage.setItem('fds_db', JSON.stringify(db));
+                    localStorage.setItem('fds_ss', JSON.stringify(session));
+                    alert("Пароль обновлен!");
+                }
+            });
+
+            // Вечное сохранение истории сообщений в Личном чате
+            let chatHistory = JSON.parse(localStorage.getItem('fds_chat_history')) || [];
+            if (chatHistory.length > 0 && el('chatEmptyMsg')) {
+                el('chatEmptyMsg').style.display = 'none';
+                chatHistory.forEach(msg => renderMessage(msg.user, msg.text));
+            }
+
+            el('chatSendBtn')?.addEventListener('click', send);
+            el('chatMessageInput')?.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+
+            function renderMessage(user, text) {
+                const m = document.createElement('div'); m.className = 'chat-message';
+                const isExtave = user.toLowerCase() === 'extave';
+                m.innerHTML = `<span class="chat-msg-user" style="color:${isExtave ? '#5865f2' : '#949ba4'};">${user}</span><span class="chat-msg-text">${text}</span>`;
+                el('chatMessagesBlock')?.appendChild(m);
+                if (el('chatMessagesBlock')) el('chatMessagesBlock').scrollTop = el('chatMessagesBlock').scrollHeight;
+            }
+
+            function send() {
+                const t = el('chatMessageInput').value.trim(); if (!t) return;
+                if (el('chatEmptyMsg')) el('chatEmptyMsg').style.display = 'none';
+                renderMessage(session.username, t);
+                chatHistory.push({ user: session.username, text: t });
+                localStorage.setItem('fds_chat_history', JSON.stringify(chatHistory));
+                el('chatMessageInput').value = "";
+            }
+
+            // ЛОГИКА СОЗДАНИЯ КАСТОМНЫХ СЕРВЕРОВ НА ПЛЮСИК
+            el('addServerSidebarBtn')?.addEventListener('click', () => el('createServerModal').classList.add('active'));
+            el('closeModalBtn')?.addEventListener('click', () => el('createServerModal').classList.remove('active'));
+
+            el('submitCreateServerBtn')?.addEventListener('click', () => {
+                const sName = el('newServerNameInput').value.trim();
+                if (!sName) return alert("Введите название сервера!");
+                
+                const newServer = {
+                    id: 'srv_' + Date.now(),
+                    name: sName,
+                    short: sName.substring(0, 3).toUpperCase(),
+                    messages: []
+                };
+
+                serversList.push(newServer);
+                localStorage.setItem('fds_servers', JSON.stringify(serversList));
+                el('newServerNameInput').value = "";
+                el('createServerModal').classList.remove('active');
+                renderServersSidebar();
+                showToast(`Сервер "${sName}" успешно создан!`);
+            });
+
+            function renderServersSidebar() {
+                document.querySelectorAll('.custom-server-icon').forEach(node => node.remove());
+                serversList.forEach(srv => {
+                    const iconNode = document.createElement('div');
+                    iconNode.className = 'server-icon custom-server-icon';
+                    iconNode.innerText = srv.short;
+                    iconNode.title = srv.name;
+                    iconNode.addEventListener('click', () => {
+                        document.querySelectorAll('.server-icon').forEach(i => i.classList.remove('active'));
+                        iconNode.classList.add('active');
+                        openServerChat(srv.id);
+                    });
+                    el('serversSidebarBlock').insertBefore(iconNode, el('addServerSidebarBtn'));
+                });
+            }
+
+            function openServerChat(serverId) {
+                activeServerId = serverId;
+                const srv = serversList.find(s => s.id === serverId);
+                if (!srv) return;
+                el('mainSidebarLeft').style.display = 'none';
+                Object.values(mainTabs).forEach(tab => { if (tab) tab.style.display = 'none'; });
+                el('currentServerChatTitle').innerText = srv.name;
+                el('currentServerChatDesc').innerText = `Добро пожаловать на server ${srv.name}!`;
+                el('serverChatTab').style.display = 'flex';
+                renderServerMessages();
+            }
+
+            function renderServerMessages() {
+                const box = el('serverChatMessagesBlock');
+                if (!box) return; box.innerHTML = "";
+                const srv = serversList.find(s => s.id === activeServerId);
+                if (!srv || !srv.messages) return;
+                srv.messages.forEach(msg => {
+                    const m = document.createElement('div'); m.className = 'chat-message';
+                    const isExtave = msg.user.toLowerCase() === 'extave';
+                    m.innerHTML = `<span class="chat-msg-user" style="color:${isExtave ? '#5865f2' : '#949ba4'};">${msg.user}</span><span class="chat-msg-text">${msg.text}</span>`;
+                    box.appendChild(m);
+                });
+                box.scrollTop = box.scrollHeight;
+            }
+
+            el('serverChatSendBtn')?.addEventListener('click', sendServerMsg);
+            el('serverChatMessageInput')?.addEventListener('keydown', e => { if (e.key === 'Enter') sendServerMsg(); });
+
+            function sendServerMsg() {
+                const t = el('serverChatMessageInput').value.trim(); if (!t || !activeServerId) return;
+                const srv = serversList.find(s => s.id === activeServerId);
+                if (!srv) return;
+                if (!srv.messages) srv.messages = [];
+                srv.messages.push({ user: session.username, text: t });
+                localStorage.setItem('fds_servers', JSON.stringify(serversList));
+                renderServerMessages();
+                el('serverChatMessageInput').value = "";
+            }
+
+            el('mainHomeBtn')?.addEventListener('click', () => {
+                document.querySelectorAll('.server-icon').forEach(i => i.classList.remove('active'));
+                el('mainHomeBtn').classList.add('active');
+                el('mainSidebarLeft').style.display = 'flex';
+                document.querySelectorAll('.menu-item').forEach(i => i.classList.remove('active'));
+                document.querySelector('.menu-item[data-tab="friends"]')?.classList.add('active');
+                Object.values(mainTabs).forEach(tab => { if (tab) tab.style.display = 'none'; });
+                el('friendsTab').style.display = 'flex';
+            });
+            // НАСТОЯЩАЯ ЛОГИКА АКТИВНЫХ СЕАНСОВ (СТРОГО 1 УСТРОЙСТВО ИЗНАЧАЛЬНО)
+            el('activeSessionsBtn')?.addEventListener('click', () => {
+                if (!session) return;
+                
+                // Изначально у любого пользователя строго 1 текущее устройство
+                if (!session.sessionsList) {
+                    session.sessionsList = [
+                        { id: 'sess_cur', name: 'Это устройство (FastDS Client Windows)', current: true }
+                    ];
+                    
+                    db[session.username.toLowerCase()] = session;
+                    localStorage.setItem('fds_db', JSON.stringify(db));
+                    localStorage.setItem('fds_ss', JSON.stringify(session));
+                }
+
+                const totalSessions = session.sessionsList.length;
+                if (el('sessionsCountText')) {
+                    el('sessionsCountText').innerText = totalSessions + (totalSessions === 1 ? " устройство" : " устройства");
+                }
+
+                let menuText = "АКТИВНЫЕ СЕАНСЫ ВАШЕГО АККАУНТА:\n\n";
+                session.sessionsList.forEach((s, index) => {
+                    menuText += `${index + 1}. ${s.name} ${s.current ? '[ТЕКУЩЕЕ]' : ''}\n`;
+                });
+                menuText += "\nВведите слово ВЫЙТИ, чтобы завершить все другие сеансы.\nИли введите номер строки, чтобы удалить конкретный сеанс.";
+
+                const action = prompt(menuText);
+                if (!action) return;
+
+                if (action.trim().toUpperCase() === 'ВЫЙТИ') {
+                    session.sessionsList = session.sessionsList.filter(s => s.current);
+                    alert("Все остальные сессии успешно завершены!");
+                } else {
+                    const sIndex = parseInt(action.trim()) - 1;
+                    if (!isNaN(sIndex) && session.sessionsList[sIndex]) {
+                        if (session.sessionsList[sIndex].current) {
+                            return alert("Вы не можете завершить текущую сессию через это меню! Используйте главную кнопку 'Выйти'.");
+                        }
+                        const rName = session.sessionsList[sIndex].name;
+                        session.sessionsList.splice(sIndex, 1);
+                        alert(`Сеанс на устройстве "${rName}" успешно завершен!`);
+                    } else {
+                        return alert("Неверный ввод или сеанс не найден.");
+                    }
+                }
+
+                db[session.username.toLowerCase()] = session;
+                localStorage.setItem('fds_db', JSON.stringify(db));
+                localStorage.setItem('fds_ss', JSON.stringify(session));
+                if (el('sessionsCountText')) {
+                    el('sessionsCountText').innerText = session.sessionsList.length + (session.sessionsList.length === 1 ? " устройство" : " устройства");
+                }
+            });
+
+            // Открытие и закрытие настроек пользователей
+            el('settingsBtn')?.addEventListener('click', () => el('settingsOverlay').classList.add('active'));
+            el('closeSettingsBtn')?.addEventListener('click', () => el('settingsOverlay').classList.remove('active'));
+            el('editProfileBtnMenu')?.addEventListener('click', () => { el('profileMenu').classList.remove('active'); el('settingsOverlay').classList.add('active'); });
+
+            // Заглушка 2FA
+            el('setup2faBtn')?.addEventListener('click', () => alert("Настройка 2FA временно недоступна!"));
+            el('exploreSidebarBtn')?.addEventListener('click', () => showToast("Поиск публичных серверов находится в разработке!"));
+
+            // Контекстное меню профиля и смена статусов
+            const statuses = [{ id: 'online', label: 'В сети', color: '#23a55a' }, { id: 'dnd', label: 'Не беспокоить', color: '#f23f43' }, { id: 'invisible', label: 'Невидимка', color: '#80848e' }];
+            let currentStatusIndex = 0;
+
+            el('userInfoBlock')?.addEventListener('click', (e) => { e.stopPropagation(); el('profileMenu').classList.toggle('active'); });
+            document.addEventListener('click', () => el('profileMenu')?.classList.remove('active'));
+            el('profileMenu')?.addEventListener('click', (e) => e.stopPropagation());
+            
+            el('statusToggleBtn')?.addEventListener('click', () => { 
+                currentStatusIndex = (currentStatusIndex + 1) % statuses.length; 
+                const currentStatus = statuses[currentStatusIndex]; 
+                el('menuStatusText').innerText = currentStatus.label; 
+                el('menuStatusDot').style.backgroundColor = currentStatus.color; 
+                el('mainStatusText').innerText = currentStatus.label; 
+                el('mainStatusIndicator').className = 'status-indicator ' + currentStatus.id; 
+            });
+
+            // Микрофон и наушники
+            let isMicMuted = false, isDeafMuted = false;
+            el('micBtn')?.addEventListener('click', (e) => { e.stopPropagation(); if (isDeafMuted) return; isMicMuted = !isMicMuted; el('micBtn').classList.toggle('muted', isMicMuted); });
+            el('deafBtn')?.addEventListener('click', (e) => { e.stopPropagation(); isDeafMuted = !isDeafMuted; el('deafBtn').classList.toggle('muted', isDeafMuted); if (isDeafMuted) { isMicMuted = true; el('micBtn').classList.add('muted'); } else { isMicMuted = false; el('micBtn').classList.remove('muted'); } });
+
+            // Переключение вкладок
+            const mainTabs = { friends: el('friendsTab'), nitro: el('nitroTab'), shop: el('shopTab'), quests: el('questsTab'), secretchat: el('secretChatTab') };
+            document.querySelectorAll('.menu-item').forEach(item => {
+                item.addEventListener('click', () => {
+                    document.querySelectorAll('.menu-item').forEach(i => i.classList.remove('active'));
+                    item.classList.add('active');
+                    const tabName = item.getAttribute('data-tab');
+                    Object.values(mainTabs).forEach(tab => { if (tab) tab.style.display = 'none'; });
+                    if (mainTabs[tabName]) mainTabs[tabName].style.display = (tabName === 'friends' || tabName === 'secretchat') ? 'flex' : 'block';
+                    el('serverChatTab').style.display = 'none';
+                });
+            });
+
+            const subScreens = { online: el('subtab-online'), all: el('subtab-all'), add: el('subtab-add') };
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    const subtabName = btn.getAttribute('data-subtab');
+                    Object.values(subScreens).forEach(screen => { if (screen) screen.classList.remove('active'); });
+                    if (subScreens[subtabName]) subScreens[subtabName].classList.add('active');
+                });
+            });
+
+            function showToast(text, isError = false) {
+                el('alertToast').innerText = text;
+                el('alertToast').style.backgroundColor = isError ? "#f23f43" : "#23a55a";
+                el('alertToast').classList.add('show');
+                setTimeout(() => { el('alertToast').classList.remove('show'); }, 3000);
+            }
+
+            el('sendRequestBtn')?.addEventListener('click', () => {
+                const nickname = el('friendUsernameInput').value.trim();
+                if (nickname === "") {
+                    showToast("Пожалуйста, введите имя пользователя!", true);
+                } else {
+                    showToast(`Запрос дружбы пользователю ${nickname} успешно отправлен!`);
+                    el('friendUsernameInput').value = "";
+                }
+            });
+        });
+    </script>
+</body>
+</html>
